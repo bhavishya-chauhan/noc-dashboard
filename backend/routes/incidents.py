@@ -25,7 +25,7 @@ def get_incidents(
     ttr_gt_min: Optional[float] = None,
     search: Optional[str] = None,
     page: int = Query(1, ge=1),
-    limit: int = Query(50, ge=1, le=100)
+    limit: int = Query(50, ge=1, le=10000)
 ):
     incidents = spike_service.get_incidents(
         client=client, 
@@ -90,6 +90,40 @@ def get_metrics(
     )
     metrics = calculate_metrics(incidents)
     return metrics
+
+from utils.insights import generate_insights
+
+@router.get("/insights")
+def get_insights(
+    client: Optional[str] = None,
+    severity: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    shift: Optional[str] = None,
+    custom_start_time: Optional[str] = None,
+    custom_end_time: Optional[str] = None,
+    clients: Optional[List[str]] = Query(None),
+    severities: Optional[List[str]] = Query(None),
+    statuses: Optional[List[str]] = Query(None),
+    tta_gt_min: Optional[float] = None,
+    ttr_gt_min: Optional[float] = None
+):
+    incidents = spike_service.get_incidents(
+        client=client, 
+        severity=severity, 
+        start_date=start_date, 
+        end_date=end_date, 
+        shift=shift, 
+        custom_start_time=custom_start_time, 
+        custom_end_time=custom_end_time,
+        clients=clients,
+        severities=severities,
+        statuses=statuses,
+        tta_gt_min=tta_gt_min,
+        ttr_gt_min=ttr_gt_min
+    )
+    result = generate_insights(incidents)
+    return result
 
 @router.get("/export/csv")
 def export_csv_route(
@@ -157,8 +191,9 @@ def export_pdf_route(
         ttr_gt_min=ttr_gt_min
     )
     metrics = calculate_metrics(incidents)
+    insights = generate_insights(incidents)
     pie_img, line_img = generate_charts_for_pdf(incidents)
-    pdf_bytes = generate_pdf(incidents, metrics, pie_img, line_img, start_date, end_date, shift, custom_start_time, custom_end_time)
+    pdf_bytes = generate_pdf(incidents, metrics, insights, pie_img, line_img, start_date, end_date, shift, custom_start_time, custom_end_time)
     
     filename = "report"
     if start_date or end_date:
